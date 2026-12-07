@@ -30,8 +30,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         zip \
     && rm -rf /var/lib/apt/lists/*
 
-# Enable Apache modules needed by Laravel
-RUN a2enmod rewrite headers
+# Ensure only mpm_prefork is loaded (required by mod_php) and enable rewrite/headers
+RUN a2dismod mpm_event mpm_worker || true \
+    && a2enmod mpm_prefork rewrite headers
 
 # Configure Apache VirtualHost for Laravel's public/ directory
 COPY docker/apache.conf /etc/apache2/sites-available/000-default.conf
@@ -65,4 +66,4 @@ RUN mkdir -p storage/framework/cache storage/framework/sessions storage/framewor
 
 EXPOSE 80
 
-ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
+CMD ["/usr/local/bin/entrypoint.sh"]
