@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+/* ── PUPVerify Design System ─────────────────────────────────────────────── */
+@import "./styles/variables.css";
+@import "./styles/glassmorphism.css";
+@import "./styles/animations.css";
+@import "./styles/themes.css";
+
+/* ── Tailwind theme extension ────────────────────────────────────────────── */
+@theme {
+  --color-maroon:       #800000;
+  --color-maroon-light: #a00000;
+  --color-maroon-dark:  #600000;
+  --color-gold:         #FFD700;
+  --color-gold-light:   #FFE44D;
+  --color-gold-dark:    #CCA800;
+
+  --font-family-sans:    'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-family-display: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+/* ── Global reset & base ─────────────────────────────────────────────────── */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+img, svg, video, canvas {
+  display: block;
+  max-width: 100%;
+}
+
+/* ── Utility overrides for admin pages ───────────────────────────────────── */
+
+/* Scoped style helpers used in management pages */
+.pv-btn-primary {
+  @apply bg-[#800000] text-white text-sm font-medium px-4 py-2 rounded-xl
+         hover:bg-[#a00000] transition-all duration-150 disabled:opacity-50
+         disabled:cursor-not-allowed active:scale-95;
+  box-shadow: 0 1px 3px rgba(128, 0, 0, 0.25);
+}
+
+.pv-btn-secondary {
+  @apply text-sm font-medium px-4 py-2 rounded-xl transition-all duration-150
+         disabled:opacity-50 active:scale-95;
+  color: var(--text-secondary);
+  border: 1px solid var(--border-medium);
+  background: transparent;
+}
+
+.pv-btn-secondary:hover:not(:disabled) {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+.pv-btn-danger {
+  @apply bg-red-600 text-white text-sm font-medium px-4 py-2 rounded-xl
+         hover:bg-red-700 transition-all duration-150 disabled:opacity-50 active:scale-95;
+}
+
+.pv-form-label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 0.375rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.pv-form-input {
+  width: 100%;
+  padding: 0.6rem 0.875rem;
+  font-size: 0.875rem;
+  font-family: var(--font-body);
+  color: var(--text-primary);
+  background: var(--surface-solid);
+  border: 1px solid var(--border-medium);
+  border-radius: 10px;
+  outline: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.pv-form-input::placeholder {
+  color: var(--text-tertiary);
+}
+
+.pv-form-input:focus {
+  border-color: var(--color-maroon);
+  box-shadow: 0 0 0 3px rgba(128, 0, 0, 0.12);
+}
+
+.pv-form-input.is-error {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.10);
+}
+
+.pv-form-input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

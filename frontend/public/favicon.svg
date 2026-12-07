@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <!-- Shield shape -->
+  <path d="M24 2L4 10V22c0 10.3 7.8 19.9 20 22.5C36.2 41.9 44 32.3 44 22V10L24 2z" fill="#800000"/>
+  <path d="M24 2L4 10V22c0 10.3 7.8 19.9 20 22.5C36.2 41.9 44 32.3 44 22V10L24 2z" fill="none" stroke="rgba(255,215,0,0.5)" stroke-width="1.5"/>
+  <!-- PV monogram -->
+  <text x="24" y="30" text-anchor="middle" font-family="'Plus Jakarta Sans','Inter',system-ui,sans-serif"
+    font-size="16" font-weight="800" fill="#FFD700" letter-spacing="-0.5">PV</text>
+</svg>

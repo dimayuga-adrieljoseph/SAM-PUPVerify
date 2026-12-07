@@ -1,0 +1,99 @@
+# ─── PUPVerify – Production Deployment Template ─────────────────────────────
+#
+# PURPOSE
+#   This file documents the intended production service layout on Railway.
+#   It is NOT deployed directly with `docker compose up`; Railway builds each
+#   service from its own Dockerfile independently.
+#
+#   Use it as a reference when configuring services, environment variables,
+#   and private network settings in the Railway dashboard or railway.toml.
+#
+# BEFORE DEPLOYING
+#   1. Deploy the MySQL service and note the private hostname and port.
+#   2. Deploy the Redis service and note the private hostname and port.
+#   3. Deploy app-01 (Apache + Laravel) and note:
+#        - The Railway-assigned private DNS name (shown in service settings)
+#        - The port Apache listens on ($PORT inside the container)
+#   4. Deploy app-02 similarly.
+#   5. Update infrastructure/nginx/conf.d/upstream.conf with the actual
+#        private DNS names and ports from steps 3–4.
+#   6. Deploy the Nginx service.
+#   7. Set the public domain on the Nginx service only.
+#      Do NOT attach public domains to app-01, app-02, MySQL, or Redis.
+#
+# REQUIRED ENVIRONMENT VARIABLES (per Apache service)
+#   APP_KEY            – Laravel application key (php artisan key:generate)
+#   APP_ENV            – production
+#   APP_DEBUG          – false
+#   APP_URL            – the public domain assigned to the Nginx service
+#   DB_HOST            – MySQL private hostname (e.g. mysql.railway.internal)
+#   DB_PORT            – MySQL port (typically 3306)
+#   DB_DATABASE        – pupverify
+#   DB_USERNAME        – (set in Railway MySQL service)
+#   DB_PASSWORD        – (set in Railway MySQL service)
+#   REDIS_HOST         – Redis private hostname (e.g. redis.railway.internal)
+#   REDIS_PORT         – 6379
+#   REDIS_PASSWORD     – (set in Railway Redis service)
+#   SESSION_DRIVER     – redis
+#   CACHE_STORE        – redis
+#   QUEUE_CONNECTION   – redis
+#
+# REQUIRED ENVIRONMENT VARIABLES (Nginx service)
+#   None — Nginx configuration is baked into the image.
+#   If you need to pass upstream addresses at runtime, use envsubst
+#   in the Dockerfile entrypoint instead of hardcoding them.
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+
+  # ── Nginx load balancer ────────────────────────────────────────────────────
+  # Deploy from: infrastructure/nginx/Dockerfile
+  # Public domain: assigned in Railway → Nginx service → Settings → Domains
+  # Health check path: /nginx-health
+  nginx:
+    build:
+      context: ./infrastructure/nginx
+      dockerfile: Dockerfile
+    # Railway sets $PORT automatically; override the EXPOSE if needed.
+    # The Dockerfile exposes 80; Railway will route traffic to that port.
+    environment:
+      - PORT=80
+    # In Railway, networks are managed by the platform (private networking).
+    # The upstream.conf uses Railway private DNS names, not Docker service names.
+
+  # ── Apache application server 1 ───────────────────────────────────────────
+  # Deploy from: infrastructure/Dockerfile (the Apache + Laravel image)
+  # No public domain — only the Nginx service should be publicly accessible.
+  # Health check path: /api/health (implement in Laravel)
+  app-01:
+    build:
+      context: .
+      dockerfile: infrastructure/Dockerfile
+    environment:
+      - APP_ENV=production
+      - APP_DEBUG=false
+      # All other variables from the list above must be set in Railway.
+
+  # ── Apache application server 2 ───────────────────────────────────────────
+  # Identical configuration to app-01. Both instances must share:
+  #   - The same APP_KEY
+  #   - The same DB_HOST / DB_DATABASE / DB_USERNAME / DB_PASSWORD
+  #   - The same REDIS_HOST
+  #   - SESSION_DRIVER=redis (critical for session consistency across instances)
+  app-02:
+    build:
+      context: .
+      dockerfile: infrastructure/Dockerfile
+    environment:
+      - APP_ENV=production
+      - APP_DEBUG=false
+
+  # ── MySQL ──────────────────────────────────────────────────────────────────
+  # Use the Railway-managed MySQL service (not a custom container).
+  # Note the private hostname from Railway → MySQL service → Connect tab.
+  # mysql: (managed by Railway)
+
+  # ── Redis ──────────────────────────────────────────────────────────────────
+  # Use the Railway-managed Redis service.
+  # Note the private hostname and password from Railway → Redis service → Connect.
+  # redis: (managed by Railway)

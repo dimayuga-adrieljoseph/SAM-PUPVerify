@@ -1,0 +1,106 @@
+# ─── PUPVerify – Local Development / Load-Balancer Test Stack ───────────────
+#
+# PURPOSE
+#   This compose file brings up the Nginx load balancer together with two
+#   lightweight HTTP test servers that simulate the eventual Apache + Laravel
+#   application instances. It is used to verify Nginx routing, upstream
+#   distribution, failure handling, and recovery BEFORE the Laravel backend
+#   is available.
+#
+# TEST SERVERS
+#   app-01 and app-02 use the official nginx:alpine image configured as simple
+#   HTTP servers returning JSON responses that identify themselves. They are
+#   NOT Laravel; they only demonstrate that Nginx distributes requests between
+#   two upstreams and handles backend failures gracefully.
+#
+# PRODUCTION
+#   See docker-compose.prod-template.yml for the Railway production layout.
+#   Replace app-01 / app-02 with the two Apache + Laravel service definitions
+#   once the backend is implemented.
+#
+# USAGE
+#   docker compose up --build          # start the full stack
+#   docker compose up --build -d       # start detached
+#   docker compose logs -f nginx       # tail Nginx logs
+#   docker compose stop app-01         # simulate backend-01 failure
+#   docker compose start app-01        # restore backend-01
+#   docker compose down                # stop and remove containers
+#
+# HEALTH CHECK
+#   curl http://localhost/nginx-health
+#
+# LOAD-BALANCER TEST
+#   for i in $(seq 1 10); do curl -s http://localhost/api/ping; echo; done
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+
+  # ── Nginx load balancer ────────────────────────────────────────────────────
+  nginx:
+    build:
+      context: ./infrastructure/nginx
+      dockerfile: Dockerfile
+    container_name: pupverify-nginx
+    ports:
+      # Expose port 80 on the host so you can test with curl / browser.
+      - "80:80"
+    volumes:
+      # Mount the compiled Vue 3 dist/ folder so Nginx can serve it.
+      # Run `cd frontend && npm run build` before starting the stack.
+      - ./frontend/dist:/usr/share/nginx/html:ro
+    depends_on:
+      app-01:
+        condition: service_healthy
+      app-02:
+        condition: service_healthy
+    networks:
+      - pupverify-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/nginx-health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  # ── Test backend server 1 ──────────────────────────────────────────────────
+  # Simulates Apache application instance 1.
+  # Responds with JSON that identifies itself so traffic distribution is visible.
+  app-01:
+    image: nginx:1.27-alpine
+    container_name: pupverify-app-01
+    volumes:
+      - ./infrastructure/nginx/test-servers/app-01.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      pupverify-net:
+        aliases:
+          - app-01
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8081/api/ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  # ── Test backend server 2 ──────────────────────────────────────────────────
+  app-02:
+    image: nginx:1.27-alpine
+    container_name: pupverify-app-02
+    volumes:
+      - ./infrastructure/nginx/test-servers/app-02.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      pupverify-net:
+        aliases:
+          - app-02
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8082/api/ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+networks:
+  pupverify-net:
+    driver: bridge
