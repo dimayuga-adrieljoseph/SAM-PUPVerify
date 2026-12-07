@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+
+# Bind Apache to Railway's dynamic $PORT (defaults to 80 locally)
+PORT="${PORT:-80}"
+sed -ri "s/^Listen [0-9]+/Listen ${PORT}/" /etc/apache2/ports.conf
+sed -ri "s/<VirtualHost \*:[0-9]+>/<VirtualHost *:${PORT}>/" /etc/apache2/sites-available/000-default.conf
+
+# Cache Laravel config, routes, and views for performance
+php artisan config:cache
+php artisan route:cache
+php artisan view:cache
+
+exec apache2-foreground
