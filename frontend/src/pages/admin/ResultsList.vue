@@ -64,6 +64,33 @@
     <!-- Edit / Add modal -->
     <ModalDialog v-model="showModal" :title="editingId ? 'Edit Result' : 'Add Result'" size="md">
       <form class="modal-form">
+        <div v-if="!editingId">
+          <label class="pv-form-label">Applicant *</label>
+          <select v-model="form.applicant_id" class="pv-form-input">
+            <option value="">— Select Applicant —</option>
+            <option v-for="app in applicants" :key="app.id" :value="app.id">
+              {{ app.examination_number }} – {{ app.first_name }} {{ app.surname }}
+            </option>
+          </select>
+        </div>
+        <div v-if="!editingId">
+          <label class="pv-form-label">Examination *</label>
+          <select v-model="form.examination_id" class="pv-form-input">
+            <option value="">— Select Examination —</option>
+            <option v-for="exam in examinations" :key="exam.id" :value="exam.id">
+              {{ exam.code }} – {{ exam.name }}
+            </option>
+          </select>
+        </div>
+        <div>
+          <label class="pv-form-label">Program</label>
+          <select v-model="form.program_id" class="pv-form-input">
+            <option value="">— None —</option>
+            <option v-for="prog in programs" :key="prog.id" :value="prog.id">
+              {{ prog.code }} – {{ prog.name }}
+            </option>
+          </select>
+        </div>
         <div>
           <label class="pv-form-label">Status *</label>
           <select v-model="form.status" class="pv-form-input">
@@ -94,22 +121,44 @@
       <div class="modal-form">
         <p class="modal-desc">
           Upload a CSV file containing examination results. Required columns:
-          <code>examination_number, status, pupcet_total_score, remarks</code>.
+          <code>examination_number, status</code> (optional: <code>examination_code, program_code, pupcet_total_score, remarks</code>).
         </p>
+        <div v-if="examinations.length">
+          <label class="pv-form-label">Default Examination (optional if CSV has examination_code)</label>
+          <select v-model="selectedExamId" class="pv-form-input">
+            <option value="">— Use examination_code column from CSV —</option>
+            <option v-for="exam in examinations" :key="exam.id" :value="exam.id">
+              {{ exam.code }} – {{ exam.name }}
+            </option>
+          </select>
+        </div>
         <div class="upload-zone">
           <svg class="w-10 h-10 text-tertiary mx-auto mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
           </svg>
-          <p class="upload-label">Drag and drop a CSV file here, or click to browse</p>
-          <input type="file" accept=".csv" class="sr-only" id="csv-upload" aria-label="Upload CSV file" />
+          <p class="upload-label">
+            {{ selectedCsvFile ? selectedCsvFile.name : 'Choose a CSV file to upload and import' }}
+          </p>
+          <input
+            type="file"
+            accept=".csv,text/csv"
+            class="sr-only"
+            id="csv-upload"
+            aria-label="Upload CSV file"
+            @change="onCsvFileSelected"
+          />
           <label for="csv-upload" class="pv-btn-secondary" style="cursor:pointer; display:inline-flex; align-items:center; gap:.4rem;">
             Browse File
           </label>
         </div>
-        <AlertMessage message="Bulk import requires backend integration. This interface is a placeholder." type="info" />
+        <AlertMessage v-if="importError" :message="importError" type="error" />
+        <AlertMessage v-if="importSuccess" :message="importSuccess" type="success" />
       </div>
       <template #footer>
         <button @click="showBulkModal = false" class="pv-btn-secondary">Close</button>
+        <button @click="handleBulkImport" :disabled="!selectedCsvFile || importing" class="pv-btn-primary">
+          {{ importing ? 'Importing…' : 'Upload & Import' }}
+        </button>
       </template>
     </ModalDialog>
   </div>
@@ -122,6 +171,9 @@ import ModalDialog  from '@/components/ModalDialog.vue';
 import AlertMessage from '@/components/AlertMessage.vue';
 import StatusBadge  from '@/components/StatusBadge.vue';
 import resultService from '@/services/resultService';
+import examinationService from '@/services/examinationService';
+import applicantService from '@/services/applicantService';
+import api from '@/services/api';
 
 const columns = [
   { key: 'examination_number', label: 'Exam No.' },
@@ -132,17 +184,32 @@ const columns = [
   { key: 'program_name',       label: 'Program' },
 ];
 
-const rows         = ref([]);
-const loading      = ref(true);
-const search       = ref('');
-const filterStatus = ref('');
-const showModal     = ref(false);
-const showBulkModal = ref(false);
-const saving        = ref(false);
-const formError     = ref('');
-const editingId     = ref(null);
+const rows            = ref([]);
+const examinations    = ref([]);
+const applicants      = ref([]);
+const programs        = ref([]);
+const loading         = ref(true);
+const search          = ref('');
+const filterStatus    = ref('');
+const showModal       = ref(false);
+const showBulkModal   = ref(false);
+const saving          = ref(false);
+const formError       = ref('');
+const editingId       = ref(null);
+const selectedCsvFile = ref(null);
+const selectedExamId  = ref('');
+const importing       = ref(false);
+const importError     = ref('');
+const importSuccess   = ref('');
 
-const form = reactive({ status: 'PENDING', pupcet_total_score: '', remarks: '' });
+const form = reactive({
+  applicant_id: '',
+  examination_id: '',
+  program_id: '',
+  status: 'PENDING',
+  pupcet_total_score: '',
+  remarks: '',
+});
 
 const filteredRows = computed(() => {
   let result = rows.value;
@@ -164,14 +231,28 @@ function onSearch() { clearTimeout(searchTimer); searchTimer = setTimeout(() => 
 
 function openCreate() {
   editingId.value = null;
-  Object.assign(form, { status: 'PENDING', pupcet_total_score: '', remarks: '' });
+  Object.assign(form, {
+    applicant_id: '',
+    examination_id: examinations.value[0]?.id ?? '',
+    program_id: '',
+    status: 'PENDING',
+    pupcet_total_score: '',
+    remarks: '',
+  });
   formError.value = '';
   showModal.value = true;
 }
 
 function openEdit(row) {
   editingId.value = row.id;
-  Object.assign(form, { status: row.status, pupcet_total_score: row.pupcet_total_score ?? '', remarks: row.remarks ?? '' });
+  Object.assign(form, {
+    applicant_id: row.applicant_id ?? '',
+    examination_id: row.examination_id ?? '',
+    program_id: row.program_id ?? '',
+    status: row.status,
+    pupcet_total_score: row.pupcet_total_score ?? '',
+    remarks: row.remarks ?? '',
+  });
   formError.value = '';
   showModal.value = true;
 }
@@ -180,11 +261,26 @@ async function handleSave() {
   formError.value = '';
   saving.value = true;
   try {
-    await resultService.updateResult(editingId.value, {
+    const payload = {
+      program_id: form.program_id !== '' ? Number(form.program_id) : null,
       status: form.status,
       pupcet_total_score: form.pupcet_total_score !== '' ? Number(form.pupcet_total_score) : null,
       remarks: form.remarks || null,
-    });
+    };
+
+    if (editingId.value) {
+      await resultService.updateResult(editingId.value, payload);
+    } else {
+      if (!form.applicant_id || !form.examination_id) {
+        formError.value = 'Applicant and examination are required.';
+        return;
+      }
+      await resultService.createResult({
+        applicant_id: Number(form.applicant_id),
+        examination_id: Number(form.examination_id),
+        ...payload,
+      });
+    }
     showModal.value = false;
     fetchData();
   } catch (e) {
@@ -192,10 +288,44 @@ async function handleSave() {
   } finally { saving.value = false; }
 }
 
+function onCsvFileSelected(event) {
+  importError.value = '';
+  importSuccess.value = '';
+  selectedCsvFile.value = event.target.files?.[0] ?? null;
+}
+
+async function handleBulkImport() {
+  if (!selectedCsvFile.value) return;
+  importing.value = true;
+  importError.value = '';
+  importSuccess.value = '';
+  try {
+    const res = await resultService.importCsv(selectedCsvFile.value, selectedExamId.value || null);
+    const summary = res.import;
+    importSuccess.value = `Imported ${summary.imported_count} new, updated ${summary.updated_count}, failed ${summary.failed_count} (out of ${summary.total_rows} rows).`;
+    selectedCsvFile.value = null;
+    fetchData();
+  } catch (e) {
+    importError.value = e?.message ?? 'CSV import failed.';
+  } finally {
+    importing.value = false;
+  }
+}
+
 async function fetchData() {
   loading.value = true;
-  try { rows.value = await resultService.getAllResults(); }
-  finally { loading.value = false; }
+  try {
+    const [resultsData, examsData, applicantsRes, programsRes] = await Promise.all([
+      resultService.getAllResults(),
+      examinationService.getAll(),
+      applicantService.getAll({ perPage: 100 }),
+      api.get('/admin/programs').then((r) => r.data),
+    ]);
+    rows.value = resultsData;
+    examinations.value = examsData;
+    applicants.value = applicantsRes.data ?? [];
+    programs.value = programsRes ?? [];
+  } finally { loading.value = false; }
 }
 
 onMounted(fetchData);

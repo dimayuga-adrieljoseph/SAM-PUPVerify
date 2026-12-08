@@ -23,9 +23,20 @@ class ExaminationResult extends Model
     use HasFactory;
 
     public const STATUS_PASSED = 'PASSED';
+
     public const STATUS_FAILED = 'FAILED';
+
     public const STATUS_PENDING = 'PENDING';
+
     public const STATUS_ON_HOLD = 'ON_HOLD';
+
+    /** @var list<string> */
+    public const STATUSES = [
+        self::STATUS_PASSED,
+        self::STATUS_FAILED,
+        self::STATUS_PENDING,
+        self::STATUS_ON_HOLD,
+    ];
 
     protected function casts(): array
     {

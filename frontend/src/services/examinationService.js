@@ -1,48 +1,44 @@
 /**
  * Examination Service (Admin)
- *
- * Mock implementation.
- * Expected endpoints: GET/POST/PUT/DELETE /api/admin/examinations
+ * Connected to GET/POST/PUT/DELETE /api/admin/examinations
  */
-import { delay } from '@/utils/helpers';
-import { mockExaminations } from './mock/mockData';
-
-let examinations = [...mockExaminations];
+import api from './api';
 
 export const examinationService = {
-  async getAll() {
-    await delay(500);
-    return [...examinations];
+  async getAll(params = {}) {
+    const { data } = await api.get('/admin/examinations', { params });
+    return data;
   },
 
   async getById(id) {
-    await delay(300);
-    const exam = examinations.find((e) => e.id === id);
-    if (!exam) throw new Error('Examination not found.');
-    return exam;
+    const { data } = await api.get(`/admin/examinations/${id}`);
+    return data;
   },
 
-  async create(data) {
-    await delay(600);
-    const newExam = { id: Date.now(), ...data, created_at: new Date().toISOString() };
-    examinations.push(newExam);
-    return newExam;
+  async create(payload) {
+    const cleaned = Object.fromEntries(
+      Object.entries(payload).map(([k, v]) => [k, v === '' ? null : v]),
+    );
+    const { data } = await api.post('/admin/examinations', cleaned);
+    return data;
   },
 
-  async update(id, data) {
-    await delay(600);
-    const index = examinations.findIndex((e) => e.id === id);
-    if (index === -1) throw new Error('Examination not found.');
-    examinations[index] = { ...examinations[index], ...data };
-    return examinations[index];
+  async update(id, payload) {
+    const cleaned = Object.fromEntries(
+      Object.entries(payload).map(([k, v]) => [k, v === '' ? null : v]),
+    );
+    const { data } = await api.put(`/admin/examinations/${id}`, cleaned);
+    return data;
+  },
+
+  async release(id) {
+    const { data } = await api.patch(`/admin/examinations/${id}/release`);
+    return data;
   },
 
   async delete(id) {
-    await delay(500);
-    const index = examinations.findIndex((e) => e.id === id);
-    if (index === -1) throw new Error('Examination not found.');
-    examinations.splice(index, 1);
-    return { success: true };
+    const { data } = await api.delete(`/admin/examinations/${id}`);
+    return data;
   },
 };
 

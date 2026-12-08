@@ -58,11 +58,6 @@
           <input v-model="form.password" type="password" class="pv-form-input" placeholder="Set initial password" />
         </div>
         <AlertMessage v-if="formError" :message="formError" type="error" />
-        <AlertMessage
-          v-if="!editingId"
-          message="This action is simulated. No actual account will be created until the backend is connected."
-          type="warning"
-        />
       </form>
       <template #footer>
         <button @click="showModal = false" class="pv-btn-secondary">Cancel</button>
@@ -118,13 +113,18 @@ function openEdit(row) {
 }
 
 async function handleSave() {
+  formError.value = '';
   if (!form.name || !form.email) { formError.value = 'Name and email are required.'; return; }
+  if (!editingId.value && (!form.password || form.password.length < 8)) {
+    formError.value = 'Password must be at least 8 characters.';
+    return;
+  }
   saving.value = true;
   try {
     if (editingId.value) {
       await userService.update(editingId.value, { name: form.name, email: form.email, role: form.role });
     } else {
-      await userService.create({ name: form.name, email: form.email, role: form.role });
+      await userService.create({ name: form.name, email: form.email, role: form.role, password: form.password });
     }
     showModal.value = false;
     fetchData();
@@ -134,8 +134,12 @@ async function handleSave() {
 }
 
 async function handleToggle(row) {
-  await userService.toggleActive(row.id);
-  fetchData();
+  try {
+    await userService.toggleActive(row.id);
+    fetchData();
+  } catch (e) {
+    formError.value = e?.message ?? 'Unable to update account status.';
+  }
 }
 
 onMounted(fetchData);

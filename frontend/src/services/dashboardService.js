@@ -1,16 +1,13 @@
 /**
  * Dashboard Service (Admin)
- *
- * Mock implementation.
- * Expected endpoint: GET /api/admin/dashboard/stats
+ * Connected to GET /api/admin/dashboard/stats
  */
-import { delay } from '@/utils/helpers';
-import { mockDashboardStats } from './mock/mockData';
+import api from './api';
 
 export const dashboardService = {
   async getStats() {
-    await delay(700);
-    return { ...mockDashboardStats };
+    const { data } = await api.get('/admin/dashboard/stats');
+    return data;
   },
 };
 

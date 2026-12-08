@@ -1,16 +1,8 @@
 /**
  * Authentication Service
- *
- * Mock implementation. Replace with real API calls when backend is ready.
- * Expected endpoint: POST /api/auth/login, POST /api/auth/logout
+ * Connected to Laravel Sanctum endpoints: POST /api/auth/login, POST /api/auth/logout, GET /api/auth/me
  */
-import { delay } from '@/utils/helpers';
-
-const MOCK_CREDENTIALS = [
-  { email: 'superadmin@pup.edu.ph', password: 'password', role: 'super_admin', name: 'Super Administrator' },
-  { email: 'admissions@pup.edu.ph', password: 'password', role: 'admin',       name: 'Admissions Admin' },
-  { email: 'records@pup.edu.ph',    password: 'password', role: 'staff',       name: 'Records Staff' },
-];
+import api from './api';
 
 export const authService = {
   /**
@@ -19,28 +11,35 @@ export const authService = {
    * @returns {Promise<{ token: string, user: object }>}
    */
   async login(credentials) {
-    await delay(800);
-    const match = MOCK_CREDENTIALS.find(
-      (c) => c.email === credentials.email && c.password === credentials.password,
-    );
-    if (!match) {
-      throw { response: { status: 401, data: { message: 'Invalid email or password.' } } };
-    }
-    const token = `mock-token-${Date.now()}`;
-    localStorage.setItem('admin_token', token);
-    const user = { id: 1, name: match.name, email: match.email, role: match.role };
-    localStorage.setItem('admin_user', JSON.stringify(user));
-    return { token, user };
+    const { data } = await api.post('/auth/login', credentials);
+    localStorage.setItem('admin_token', data.token);
+    localStorage.setItem('admin_user', JSON.stringify(data.user));
+    return data;
   },
 
   /**
-   * Log out the current administrator.
+   * Log out the current administrator and revoke the bearer token.
    * @returns {Promise<void>}
    */
   async logout() {
-    await delay(300);
-    localStorage.removeItem('admin_token');
-    localStorage.removeItem('admin_user');
+    try {
+      await api.post('/auth/logout');
+    } catch {
+      // Clear local session even if the token already expired server-side
+    } finally {
+      localStorage.removeItem('admin_token');
+      localStorage.removeItem('admin_user');
+    }
+  },
+
+  /**
+   * Fetch the authenticated administrator profile.
+   * @returns {Promise<object>}
+   */
+  async me() {
+    const { data } = await api.get('/auth/me');
+    localStorage.setItem('admin_user', JSON.stringify(data.user));
+    return data.user;
   },
 
   /**
