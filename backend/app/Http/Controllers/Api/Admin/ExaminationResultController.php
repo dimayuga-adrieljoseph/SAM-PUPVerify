@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\AuditLogService;
 use App\Services\CacheService;
 use App\Services\ResultCsvImportService;
+use App\Support\QueryHelper;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -37,7 +38,7 @@ class ExaminationResultController extends Controller
         $query = ExaminationResult::query()
             ->with(['applicant', 'examination', 'program'])
             ->when($search !== '', function (Builder $builder) use ($search): void {
-                $like = '%'.$search.'%';
+                $like = '%'.QueryHelper::escapeLike($search).'%';
                 $builder->whereHas('applicant', function (Builder $applicantQuery) use ($like): void {
                     $applicantQuery->where('examination_number', 'like', $like)
                         ->orWhere('surname', 'like', $like)

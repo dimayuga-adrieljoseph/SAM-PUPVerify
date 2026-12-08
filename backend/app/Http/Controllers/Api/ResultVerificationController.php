@@ -9,6 +9,7 @@ use App\Models\ExaminationResult;
 use App\Services\CacheService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
 class ResultVerificationController extends Controller
@@ -30,10 +31,7 @@ class ResultVerificationController extends Controller
             $examNumber,
             $dateOfBirth,
             function () use ($examNumber, $dateOfBirth): ?array {
-                $applicant = Applicant::query()
-                    ->whereRaw('LOWER(examination_number) = ?', [strtolower($examNumber)])
-                    ->whereDate('date_of_birth', $dateOfBirth)
-                    ->first();
+                $applicant = $this->findApplicant($examNumber, $dateOfBirth);
 
                 if ($applicant === null) {
                     return null;
@@ -89,5 +87,26 @@ class ResultVerificationController extends Controller
         }
 
         return response()->json($payload, Response::HTTP_OK);
+    }
+
+    /**
+     * Uses direct B-tree index lookup on MySQL/MariaDB (case-insensitive via utf8mb4_unicode_ci)
+     * and falls back to LOWER/whereDate on SQLite so tests match production behavior.
+     */
+    private function findApplicant(string $examNumber, string $dateOfBirth): ?Applicant
+    {
+        $driver = DB::connection()->getDriverName();
+
+        if (in_array($driver, ['mysql', 'mariadb'], true)) {
+            return Applicant::query()
+                ->where('examination_number', $examNumber)
+                ->where('date_of_birth', $dateOfBirth)
+                ->first();
+        }
+
+        return Applicant::query()
+            ->whereRaw('LOWER(examination_number) = ?', [strtolower($examNumber)])
+            ->whereDate('date_of_birth', $dateOfBirth)
+            ->first();
     }
 }

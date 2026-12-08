@@ -43,6 +43,7 @@ return [
 
     'cache' => [
         'result_verification_ttl' => (int) env('CACHE_RESULT_TTL', 300),
+        'result_not_found_ttl' => (int) env('CACHE_RESULT_NOT_FOUND_TTL', 15),
         'announcements_ttl' => (int) env('CACHE_ANNOUNCEMENTS_TTL', 300),
         'programs_ttl' => (int) env('CACHE_PROGRAMS_TTL', 600),
         'dashboard_stats_ttl' => (int) env('CACHE_DASHBOARD_TTL', 60),

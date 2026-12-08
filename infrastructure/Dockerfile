@@ -18,12 +18,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         zip \
     && rm -rf /var/lib/apt/lists/*
 
-# Ensure only mpm_prefork is loaded (required by mod_php) and enable rewrite/headers
+# Ensure only mpm_prefork is loaded (required by mod_php) and enable rewrite/headers/deflate
 RUN rm -f /etc/apache2/mods-enabled/mpm_event.* /etc/apache2/mods-enabled/mpm_worker.* \
-    && a2enmod mpm_prefork rewrite headers
+    && a2enmod mpm_prefork rewrite headers deflate
 
-# Configure Apache VirtualHost for Laravel's public/ directory
+# Configure Apache VirtualHost, tuned MPM pool, and production PHP OPcache/upload limits
 COPY infrastructure/apache/apache.conf /etc/apache2/sites-available/000-default.conf
+COPY infrastructure/apache/mpm_prefork.conf /etc/apache2/mods-available/mpm_prefork.conf
+COPY infrastructure/apache/php-prod.ini /usr/local/etc/php/conf.d/99-pupverify-prod.ini
 
 # Install Composer
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer

@@ -21,7 +21,7 @@ class DashboardController extends Controller
 
     public function stats(Request $request): JsonResponse
     {
-        $payload = $this->cacheService->rememberDashboardStats(function () use ($request): array {
+        $aggregates = $this->cacheService->rememberDashboardStats(function (): array {
             $statusCounts = ExaminationResult::query()
                 ->select('status', DB::raw('COUNT(*) as aggregate'))
                 ->groupBy('status')
@@ -31,11 +31,6 @@ class DashboardController extends Controller
             $failedCount = (int) ($statusCounts[ExaminationResult::STATUS_FAILED] ?? 0);
             $pendingCount = (int) ($statusCounts[ExaminationResult::STATUS_PENDING] ?? 0);
             $onHoldCount = (int) ($statusCounts[ExaminationResult::STATUS_ON_HOLD] ?? 0);
-
-            $recentActivities = AuditLog::query()
-                ->latest('created_at')
-                ->limit(10)
-                ->get();
 
             return [
                 'total_applicants' => Applicant::query()->count(),
@@ -50,10 +45,19 @@ class DashboardController extends Controller
                     ['status' => ExaminationResult::STATUS_PENDING, 'count' => $pendingCount],
                     ['status' => ExaminationResult::STATUS_ON_HOLD, 'count' => $onHoldCount],
                 ],
-                'recent_activities' => AuditLogResource::collection($recentActivities)->resolve($request),
             ];
         });
 
-        return response()->json($payload);
+        // Always fetch recent activities fresh via indexed created_at DESC so audit feed never lags
+        $recentActivities = AuditLog::query()
+            ->latest('created_at')
+            ->latest('id')
+            ->limit(10)
+            ->get();
+
+        return response()->json([
+            ...$aggregates,
+            'recent_activities' => AuditLogResource::collection($recentActivities)->resolve($request),
+        ]);
     }
 }

@@ -13,9 +13,10 @@ rm -f /etc/apache2/mods-enabled/mpm_event.* /etc/apache2/mods-enabled/mpm_worker
 mkdir -p storage/app/private storage/app/public storage/logs storage/framework/cache storage/framework/sessions storage/framework/views
 chown -R www-data:www-data storage bootstrap/cache
 
-# Cache Laravel config, routes, and views for performance
+# Cache Laravel config, routes, events, and views for performance
 php artisan config:cache
 php artisan route:cache
+php artisan event:cache
 php artisan view:cache
 
 exec apache2-foreground

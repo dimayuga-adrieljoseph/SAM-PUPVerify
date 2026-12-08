@@ -8,6 +8,7 @@ use App\Models\ExaminationResult;
 use App\Models\Program;
 use App\Models\ResultImport;
 use App\Models\User;
+use App\Support\QueryHelper;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -43,12 +44,16 @@ class ResultCsvImportService
             throw new InvalidArgumentException('Unable to open uploaded CSV file from storage.');
         }
 
-        $examinationsByCode = Examination::query()
-            ->get(['id', 'code', 'status', 'results_release_at'])
+        $allExaminations = Examination::query()
+            ->get(['id', 'code', 'school_year', 'batch_number', 'status', 'results_release_at']);
+
+        $examinationsByCode = $allExaminations
             ->keyBy(static fn (Examination $exam): string => strtoupper(trim($exam->code)));
 
+        $examinationsById = $allExaminations->keyBy('id');
+
         $defaultExamination = $defaultExaminationId !== null
-            ? Examination::find($defaultExaminationId)
+            ? ($examinationsById->get($defaultExaminationId))
             : null;
 
         $programsByCode = Program::query()
@@ -63,7 +68,7 @@ class ResultCsvImportService
         $errors = [];
 
         try {
-            $rawHeaders = fgetcsv($stream);
+            $rawHeaders = fgetcsv($stream, 0, ',', '"', '');
 
             if (! is_array($rawHeaders) || count($rawHeaders) === 0) {
                 throw new InvalidArgumentException('The CSV file is empty or missing a header row.');
@@ -87,7 +92,7 @@ class ResultCsvImportService
             $chunkSize = max(1, (int) config('pupverify.csv_import.chunk_size', 250));
             $pendingChunk = [];
 
-            while (($rawRow = fgetcsv($stream)) !== false) {
+            while (($rawRow = fgetcsv($stream, 0, ',', '"', '')) !== false) {
                 $rowNumber++;
 
                 if ($this->isEmptyRow($rawRow)) {
@@ -106,6 +111,7 @@ class ResultCsvImportService
                         $actor,
                         $defaultExamination,
                         $examinationsByCode->all(),
+                        $examinationsById->all(),
                         $programsByCode->all(),
                         $importedCount,
                         $updatedCount,
@@ -122,12 +128,17 @@ class ResultCsvImportService
                     $actor,
                     $defaultExamination,
                     $examinationsByCode->all(),
+                    $examinationsById->all(),
                     $programsByCode->all(),
                     $importedCount,
                     $updatedCount,
                     $failedCount,
                     $errors,
                 );
+            }
+
+            if ($totalRows === 0) {
+                throw new InvalidArgumentException('The CSV file contains no data rows.');
             }
         } finally {
             fclose($stream);
@@ -164,6 +175,7 @@ class ResultCsvImportService
     /**
      * @param  list<array{row_number: int, data: array<string, string>}>  $chunk
      * @param  array<string, Examination>  $examinationsByCode
+     * @param  array<int, Examination>  $examinationsById
      * @param  array<string, Program>  $programsByCode
      * @param  list<array{row: int, examination_number: ?string, message: string}>  $errors
      */
@@ -172,6 +184,7 @@ class ResultCsvImportService
         User $actor,
         ?Examination $defaultExamination,
         array $examinationsByCode,
+        array $examinationsById,
         array $programsByCode,
         int &$importedCount,
         int &$updatedCount,
@@ -183,54 +196,63 @@ class ResultCsvImportService
             $chunk,
         )));
 
-        $existingApplicants = Applicant::query()
+        $existingApplicants = Applicant::withTrashed()
             ->whereIn(DB::raw('LOWER(examination_number)'), $examNumbers)
             ->get()
             ->keyBy(static fn (Applicant $applicant): string => strtolower(trim($applicant->examination_number)));
 
-        DB::transaction(function () use (
-            $chunk,
-            $actor,
-            $defaultExamination,
-            $examinationsByCode,
-            $programsByCode,
-            &$existingApplicants,
-            &$importedCount,
-            &$updatedCount,
-            &$failedCount,
-            &$errors,
-        ): void {
-            foreach ($chunk as $entry) {
-                $rowNumber = $entry['row_number'];
-                $row = $entry['data'];
-                $examNumber = trim($row['examination_number'] ?? '');
+        foreach ($chunk as $entry) {
+            $rowNumber = $entry['row_number'];
+            $row = $entry['data'];
+            $examNumber = trim($row['examination_number'] ?? '');
 
-                try {
-                    if ($examNumber === '') {
-                        throw new InvalidArgumentException('Missing examination_number.');
-                    }
+            try {
+                if ($examNumber === '') {
+                    throw new InvalidArgumentException('Missing examination_number.');
+                }
 
-                    $status = strtoupper(trim($row['status'] ?? ''));
-                    if (! in_array($status, ExaminationResult::STATUSES, true)) {
-                        throw new InvalidArgumentException(sprintf(
-                            'Invalid status "%s". Allowed values: %s.',
-                            $status,
-                            implode(', ', ExaminationResult::STATUSES)
-                        ));
-                    }
+                $status = strtoupper(trim($row['status'] ?? ''));
+                if (! in_array($status, ExaminationResult::STATUSES, true)) {
+                    throw new InvalidArgumentException(sprintf(
+                        'Invalid status "%s". Allowed values: %s.',
+                        $status,
+                        implode(', ', ExaminationResult::STATUSES)
+                    ));
+                }
 
-                    $examination = $this->resolveExamination($row, $defaultExamination, $examinationsByCode);
-                    if ($examination === null) {
-                        throw new InvalidArgumentException('Examination not found for row.');
-                    }
+                $examination = $this->resolveExamination($row, $defaultExamination, $examinationsByCode, $examinationsById);
+                if ($examination === null) {
+                    throw new InvalidArgumentException('Examination not found for row.');
+                }
 
-                    $program = $this->resolveProgram($row, $programsByCode);
-                    $score = $this->parseScore($row['pupcet_total_score'] ?? $row['score'] ?? null);
-                    $releasedAt = $this->parseReleasedAt($row['released_at'] ?? null, $status);
+                $program = $this->resolveProgram($row, $programsByCode);
+                $score = $this->parseScore($row['pupcet_total_score'] ?? $row['score'] ?? null);
+                $releasedAt = $this->parseReleasedAt($row['released_at'] ?? null, $status);
 
-                    $applicantKey = strtolower($examNumber);
-                    $applicant = $existingApplicants->get($applicantKey);
+                $applicantKey = strtolower($examNumber);
+                /** @var Applicant|null $applicant */
+                $applicant = $existingApplicants->get($applicantKey);
 
+                if ($applicant !== null && $applicant->trashed()) {
+                    throw new InvalidArgumentException(sprintf(
+                        'Applicant "%s" is archived/deleted and cannot be updated via CSV import.',
+                        $examNumber
+                    ));
+                }
+
+                $isNew = DB::transaction(function () use (
+                    &$applicant,
+                    &$existingApplicants,
+                    $applicantKey,
+                    $examNumber,
+                    $row,
+                    $examination,
+                    $program,
+                    $status,
+                    $score,
+                    $actor,
+                    $releasedAt,
+                ): bool {
                     if ($applicant === null) {
                         $applicant = $this->createApplicantFromRow($examNumber, $row, $examination);
                         $existingApplicants->put($applicantKey, $applicant);
@@ -241,7 +263,7 @@ class ResultCsvImportService
                         'examination_id' => $examination->id,
                     ]);
 
-                    $isNew = ! $result->exists;
+                    $created = ! $result->exists;
 
                     $result->fill([
                         'program_id' => $program?->id,
@@ -253,33 +275,37 @@ class ResultCsvImportService
                     ]);
                     $result->save();
 
-                    if ($isNew) {
-                        $importedCount++;
-                    } else {
-                        $updatedCount++;
-                    }
-                } catch (Throwable $exception) {
-                    $failedCount++;
-                    if (count($errors) < self::MAX_STORED_ERRORS) {
-                        $errors[] = [
-                            'row' => $rowNumber,
-                            'examination_number' => $examNumber !== '' ? $examNumber : null,
-                            'message' => $exception->getMessage(),
-                        ];
-                    }
+                    return $created;
+                });
+
+                if ($isNew) {
+                    $importedCount++;
+                } else {
+                    $updatedCount++;
+                }
+            } catch (Throwable $exception) {
+                $failedCount++;
+                if (count($errors) < self::MAX_STORED_ERRORS) {
+                    $errors[] = [
+                        'row' => $rowNumber,
+                        'examination_number' => $examNumber !== '' ? $examNumber : null,
+                        'message' => $exception->getMessage(),
+                    ];
                 }
             }
-        });
+        }
     }
 
     /**
      * @param  array<string, string>  $row
      * @param  array<string, Examination>  $examinationsByCode
+     * @param  array<int, Examination>  $examinationsById
      */
     private function resolveExamination(
         array $row,
         ?Examination $defaultExamination,
         array $examinationsByCode,
+        array $examinationsById,
     ): ?Examination {
         $examCode = strtoupper(trim($row['examination_code'] ?? ''));
 
@@ -288,7 +314,7 @@ class ResultCsvImportService
         }
 
         if (($row['examination_id'] ?? '') !== '' && ctype_digit(trim($row['examination_id']))) {
-            return Examination::find((int) trim($row['examination_id']));
+            return $examinationsById[(int) trim($row['examination_id'])] ?? null;
         }
 
         return $defaultExamination;
@@ -363,23 +389,23 @@ class ResultCsvImportService
             ));
         }
 
-        try {
-            $parsedDob = CarbonImmutable::createFromFormat('Y-m-d', $dateOfBirth);
-            if ($parsedDob === false) {
-                throw new InvalidArgumentException('Invalid date');
-            }
-        } catch (Throwable) {
-            throw new InvalidArgumentException(sprintf('Invalid date_of_birth "%s" (expected YYYY-MM-DD).', $dateOfBirth));
+        if (! QueryHelper::isValidDate($dateOfBirth)) {
+            throw new InvalidArgumentException(sprintf('Invalid date_of_birth "%s" (expected valid YYYY-MM-DD calendar date).', $dateOfBirth));
+        }
+
+        $referenceNumber = ($row['reference_number'] ?? '') !== '' ? trim($row['reference_number']) : null;
+        if ($referenceNumber !== null && Applicant::withTrashed()->where('reference_number', $referenceNumber)->exists()) {
+            throw new InvalidArgumentException(sprintf('Duplicate reference_number "%s".', $referenceNumber));
         }
 
         return Applicant::create([
             'examination_number' => $examNumber,
-            'reference_number' => ($row['reference_number'] ?? '') !== '' ? trim($row['reference_number']) : null,
+            'reference_number' => $referenceNumber,
             'surname' => $surname,
             'first_name' => $firstName,
             'middle_name' => ($row['middle_name'] ?? '') !== '' ? trim($row['middle_name']) : null,
             'suffix' => ($row['suffix'] ?? '') !== '' ? trim($row['suffix']) : null,
-            'date_of_birth' => $parsedDob->toDateString(),
+            'date_of_birth' => $dateOfBirth,
             'email' => ($row['email'] ?? '') !== '' ? trim($row['email']) : null,
             'shs_school' => ($row['shs_school'] ?? '') !== '' ? trim($row['shs_school']) : null,
             'strand' => ($row['strand'] ?? '') !== '' ? trim($row['strand']) : null,

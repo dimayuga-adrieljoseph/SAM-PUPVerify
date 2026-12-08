@@ -27,7 +27,8 @@ class AppServiceProvider extends ServiceProvider
     private function configureRateLimiting(): void
     {
         RateLimiter::for('public-results-check', function (Request $request): array {
-            $examNumber = strtolower(trim((string) $request->input('examination_number', '')));
+            $rawExamNumber = $request->input('examination_number', '');
+            $examNumber = is_scalar($rawExamNumber) ? strtolower(trim((string) $rawExamNumber)) : '';
             $ip = (string) $request->ip();
 
             $limits = [
@@ -44,7 +45,8 @@ class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('auth-login', function (Request $request): array {
-            $email = strtolower(trim((string) $request->input('email', '')));
+            $rawEmail = $request->input('email', '');
+            $email = is_scalar($rawEmail) ? strtolower(trim((string) $rawEmail)) : '';
             $ip = (string) $request->ip();
 
             return [

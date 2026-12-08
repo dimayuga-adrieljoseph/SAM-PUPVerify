@@ -9,6 +9,7 @@ use App\Http\Resources\ApplicantResource;
 use App\Models\Applicant;
 use App\Services\AuditLogService;
 use App\Services\CacheService;
+use App\Support\QueryHelper;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -28,7 +29,7 @@ class ApplicantController extends Controller
 
         $query = Applicant::query()
             ->when($search !== '', function (Builder $builder) use ($search): void {
-                $like = '%'.$search.'%';
+                $like = '%'.QueryHelper::escapeLike($search).'%';
                 $builder->where(function (Builder $nested) use ($like): void {
                     $nested->where('examination_number', 'like', $like)
                         ->orWhere('reference_number', 'like', $like)

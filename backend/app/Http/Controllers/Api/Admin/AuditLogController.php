@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\AuditLogResource;
 use App\Models\AuditLog;
+use App\Support\QueryHelper;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,10 +16,12 @@ class AuditLogController extends Controller
     {
         $perPage = min(max((int) $request->integer('per_page', 10), 1), 100);
         $search = trim((string) $request->query('search', ''));
+        $dateFrom = trim((string) $request->query('date_from', ''));
+        $dateTo = trim((string) $request->query('date_to', ''));
 
         $query = AuditLog::query()
             ->when($search !== '', function (Builder $builder) use ($search): void {
-                $like = '%'.$search.'%';
+                $like = '%'.QueryHelper::escapeLike($search).'%';
                 $builder->where(function (Builder $nested) use ($like): void {
                     $nested->where('username', 'like', $like)
                         ->orWhere('action_type', 'like', $like)
@@ -32,8 +35,8 @@ class AuditLogController extends Controller
             ->when($request->filled('module_name'), fn (Builder $q) => $q->where('module_name', (string) $request->query('module_name')))
             ->when($request->filled('log_category'), fn (Builder $q) => $q->where('log_category', strtoupper((string) $request->query('log_category'))))
             ->when($request->filled('user_id'), fn (Builder $q) => $q->where('user_id', $request->integer('user_id')))
-            ->when($request->filled('date_from'), fn (Builder $q) => $q->whereDate('created_at', '>=', (string) $request->query('date_from')))
-            ->when($request->filled('date_to'), fn (Builder $q) => $q->whereDate('created_at', '<=', (string) $request->query('date_to')))
+            ->when($dateFrom !== '' && QueryHelper::isValidDate($dateFrom), fn (Builder $q) => $q->whereDate('created_at', '>=', $dateFrom))
+            ->when($dateTo !== '' && QueryHelper::isValidDate($dateTo), fn (Builder $q) => $q->whereDate('created_at', '<=', $dateTo))
             ->latest('created_at')
             ->latest('id');
 

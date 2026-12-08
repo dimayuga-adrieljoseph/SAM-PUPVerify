@@ -17,18 +17,53 @@ class CacheService
 
     private const DASHBOARD_STATS_KEY = 'pupverify:dashboard:stats';
 
+    private const NOT_FOUND_SENTINEL = '__PUPVERIFY_NOT_FOUND__';
+
     /**
-     * @template T
+     * Caches both found results (longer TTL) and negative lookups (short TTL)
+     * so repeated invalid lookups do not hammer the primary database.
      *
-     * @param  Closure(): T  $callback
-     * @return T
+     * @param  Closure(): (array<string, mixed>|null)  $callback
+     * @return array<string, mixed>|null
      */
-    public function rememberResultVerification(string $examinationNumber, string $dateOfBirth, Closure $callback): mixed
+    public function rememberResultVerification(string $examinationNumber, string $dateOfBirth, Closure $callback): ?array
     {
         $ttl = (int) config('pupverify.cache.result_verification_ttl', 300);
+        $notFoundTtl = (int) config('pupverify.cache.result_not_found_ttl', 15);
         $key = $this->resultVerificationKey($examinationNumber, $dateOfBirth);
 
-        return $this->safeRemember($key, $ttl, $callback);
+        try {
+            $cached = Cache::get($key);
+
+            if ($cached === self::NOT_FOUND_SENTINEL) {
+                return null;
+            }
+
+            if (is_array($cached)) {
+                return $cached;
+            }
+
+            $fresh = $callback();
+
+            if ($fresh === null) {
+                if ($notFoundTtl > 0) {
+                    Cache::put($key, self::NOT_FOUND_SENTINEL, now()->addSeconds($notFoundTtl));
+                }
+
+                return null;
+            }
+
+            Cache::put($key, $fresh, now()->addSeconds($ttl));
+
+            return $fresh;
+        } catch (Throwable $exception) {
+            Log::warning('Cache read/write failed; falling back to direct query.', [
+                'key' => $key,
+                'error' => $exception->getMessage(),
+            ]);
+
+            return $callback();
+        }
     }
 
     /**
@@ -84,8 +119,13 @@ class CacheService
     public function invalidateAllResults(): void
     {
         try {
-            $current = (int) Cache::get(self::RESULTS_VERSION_KEY, 1);
-            Cache::forever(self::RESULTS_VERSION_KEY, $current + 1);
+            Cache::add(self::RESULTS_VERSION_KEY, 1);
+            $incremented = Cache::increment(self::RESULTS_VERSION_KEY);
+
+            if ($incremented === false) {
+                $current = (int) Cache::get(self::RESULTS_VERSION_KEY, 1);
+                Cache::forever(self::RESULTS_VERSION_KEY, $current + 1);
+            }
         } catch (Throwable $exception) {
             Log::warning('Cache version bump failed for results.', [
                 'error' => $exception->getMessage(),

@@ -10,6 +10,7 @@ use App\Models\Examination;
 use App\Models\ExaminationResult;
 use App\Services\AuditLogService;
 use App\Services\CacheService;
+use App\Support\QueryHelper;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -30,7 +31,7 @@ class ExaminationController extends Controller
         $examinations = Examination::query()
             ->withCount('results')
             ->when($search !== '', function (Builder $builder) use ($search): void {
-                $like = '%'.$search.'%';
+                $like = '%'.QueryHelper::escapeLike($search).'%';
                 $builder->where(function (Builder $nested) use ($like): void {
                     $nested->where('code', 'like', $like)
                         ->orWhere('name', 'like', $like)
