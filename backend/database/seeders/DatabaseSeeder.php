@@ -16,13 +16,43 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        // 1. Default Administrator Accounts
+        // 1. Default Administrator Accounts (matches README + API contract demo credentials)
         $superAdmin = User::updateOrCreate(
+            ['email' => 'superadmin@pup.edu.ph'],
+            [
+                'name' => 'Super Administrator',
+                'password' => Hash::make('password'),
+                'role' => User::ROLE_SUPER_ADMIN,
+                'is_active' => true,
+            ]
+        );
+
+        User::updateOrCreate(
             ['email' => 'admin@pupverify.edu.ph'],
             [
                 'name' => 'PUPVerify Super Admin',
                 'password' => Hash::make('password'),
-                'role' => 'super_admin',
+                'role' => User::ROLE_SUPER_ADMIN,
+                'is_active' => true,
+            ]
+        );
+
+        User::updateOrCreate(
+            ['email' => 'admissions@pup.edu.ph'],
+            [
+                'name' => 'Admissions Admin',
+                'password' => Hash::make('password'),
+                'role' => User::ROLE_ADMIN,
+                'is_active' => true,
+            ]
+        );
+
+        User::updateOrCreate(
+            ['email' => 'records@pup.edu.ph'],
+            [
+                'name' => 'Records Staff',
+                'password' => Hash::make('password'),
+                'role' => User::ROLE_STAFF,
                 'is_active' => true,
             ]
         );
@@ -56,8 +86,28 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        // 4. Sample Applicants & Results (covering all 4 statuses)
+        // 4. Sample Applicants & Results (covering README demo + all 4 statuses)
         $sampleApplicants = [
+            [
+                'examination_number' => 'PUP-2025-00001',
+                'reference_number' => 'REF-2025-00001',
+                'surname' => 'Dela Cruz',
+                'first_name' => 'Juan',
+                'middle_name' => 'Santos',
+                'date_of_birth' => '2007-04-15',
+                'email' => 'juan.delacruz.2025@example.com',
+                'shs_school' => 'Pasig City Science High School',
+                'strand' => 'STEM',
+                'year_graduated' => 2025,
+                'school_year' => '2025-2026',
+                'batch_number' => 'Batch A',
+                'result' => [
+                    'status' => ExaminationResult::STATUS_PASSED,
+                    'program_code' => 'BSCS',
+                    'pupcet_total_score' => 82.50,
+                    'remarks' => null,
+                ],
+            ],
             [
                 'examination_number' => 'PUPCET-2026-00001',
                 'reference_number' => 'REF-2026-00001',

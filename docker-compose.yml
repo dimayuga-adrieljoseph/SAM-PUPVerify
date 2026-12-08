@@ -1,52 +1,251 @@
-# ─── PUPVerify – Local Development / Load-Balancer Test Stack ───────────────
+# ─── PUPVerify – Full High-Availability Docker Stack ────────────────────────
 #
-# PURPOSE
-#   This compose file brings up the Nginx load balancer together with two
-#   lightweight HTTP test servers that simulate the eventual Apache + Laravel
-#   application instances. It is used to verify Nginx routing, upstream
-#   distribution, failure handling, and recovery BEFORE the Laravel backend
-#   is available.
+# SERVICES
+#   nginx     – Reverse proxy & load balancer (least_conn) + Vue 3 SPA (port 80)
+#   app-01    – Stateless Apache + PHP 8.5 + Laravel 13 API instance 1 (:8081)
+#   app-02    – Stateless Apache + PHP 8.5 + Laravel 13 API instance 2 (:8082)
+#   migrator  – One-shot migration & seeder runner (prevents multi-node races)
+#   mysql     – Dedicated MySQL 8.4 database (host 127.0.0.1:3307 -> 3306)
+#   redis     – Dedicated Redis 7 store for cache, sessions, rate-limits & queues
+#               (host 127.0.0.1:6380 -> 6379)
 #
-# TEST SERVERS
-#   app-01 and app-02 use the official nginx:alpine image configured as simple
-#   HTTP servers returning JSON responses that identify themselves. They are
-#   NOT Laravel; they only demonstrate that Nginx distributes requests between
-#   two upstreams and handles backend failures gracefully.
-#
-# PRODUCTION
-#   See docker-compose.prod-template.yml for the Railway production layout.
-#   Replace app-01 / app-02 with the two Apache + Laravel service definitions
-#   once the backend is implemented.
+# ISOLATION NOTE
+#   All container names, networks, volumes, and host ports (3307 / 6380) are
+#   strictly namespaced to PUPVerify so other local projects (e.g. PUPTAS on
+#   3306 or XAMPP) are never affected.
 #
 # USAGE
-#   docker compose up --build          # start the full stack
-#   docker compose up --build -d       # start detached
-#   docker compose logs -f nginx       # tail Nginx logs
-#   docker compose stop app-01         # simulate backend-01 failure
-#   docker compose start app-01        # restore backend-01
-#   docker compose down                # stop and remove containers
-#
-# HEALTH CHECK
+#   cd frontend && VITE_API_BASE_URL=/api npm run build && cd ..
+#   docker compose up --build -d
 #   curl http://localhost/nginx-health
-#
-# LOAD-BALANCER TEST
-#   for i in $(seq 1 10); do curl -s http://localhost/api/ping; echo; done
+#   curl http://localhost/api/health
+#   docker compose down
 # ─────────────────────────────────────────────────────────────────────────────
 
 services:
 
-  # ── Nginx load balancer ────────────────────────────────────────────────────
+  # ── MySQL 8.4 (Dedicated PUPVerify instance; host port 3307 avoids 3306) ───
+  mysql:
+    image: mysql:8.4
+    container_name: pupverify-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: pupverify_root_secret
+      MYSQL_DATABASE: pupverify
+      MYSQL_USER: pupverify
+      MYSQL_PASSWORD: pupverify_secret
+    ports:
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - pupverify_mysql_data:/var/lib/mysql
+    networks:
+      - pupverify-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-upupverify", "-ppupverify_secret"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+
+  # ── Redis 7 (Shared cache, sessions, rate-limiter, queues; host port 6380) ─
+  redis:
+    image: redis:7-alpine
+    container_name: pupverify-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6380:6379"
+    volumes:
+      - pupverify_redis_data:/data
+    networks:
+      - pupverify-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+
+  # ── One-shot Migration & Seeder Runner ─────────────────────────────────────
+  migrator:
+    build:
+      context: .
+      dockerfile: infrastructure/Dockerfile
+    image: pupverify-backend:local
+    container_name: pupverify-migrator
+    environment:
+      APP_NAME: PUPVerify
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_KEY: "${APP_KEY:-base64:iP14v1vQ4iF2l7mL9bB3cK8yN5rT2wX6zA0eH4jM8qU=}"
+      APP_URL: http://localhost
+      APP_VERSION: "${APP_VERSION:-1.0.0}"
+      APP_INSTANCE_ID: pupverify-migrator
+      LOG_CHANNEL: stderr
+      LOG_LEVEL: info
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_DATABASE: pupverify
+      DB_USERNAME: pupverify
+      DB_PASSWORD: pupverify_secret
+      DB_TIMEOUT: "5"
+      DB_PERSISTENT: "false"
+      REDIS_CLIENT: predis
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_DB: "0"
+      REDIS_CACHE_DB: "1"
+      REDIS_SESSION_DB: "2"
+      CACHE_STORE: redis
+      SESSION_DRIVER: redis
+      SESSION_CONNECTION: session
+      QUEUE_CONNECTION: redis
+      FILESYSTEM_DISK: local
+      UPLOADS_DISK: local
+      TRUSTED_PROXIES: "*"
+      CORS_ALLOWED_ORIGINS: "http://localhost,http://127.0.0.1,http://localhost:5173,http://127.0.0.1:5173"
+    command: ["sh", "-c", "php artisan migrate --force --seed"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - pupverify-net
+    restart: "no"
+
+  # ── Apache + Laravel Instance 1 ────────────────────────────────────────────
+  app-01:
+    build:
+      context: .
+      dockerfile: infrastructure/Dockerfile
+    image: pupverify-backend:local
+    container_name: pupverify-app-01
+    environment:
+      APP_NAME: PUPVerify
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_KEY: "${APP_KEY:-base64:iP14v1vQ4iF2l7mL9bB3cK8yN5rT2wX6zA0eH4jM8qU=}"
+      APP_URL: http://localhost
+      APP_VERSION: "${APP_VERSION:-1.0.0}"
+      APP_INSTANCE_ID: pupverify-app-01
+      PORT: "8081"
+      LOG_CHANNEL: stderr
+      LOG_LEVEL: info
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_DATABASE: pupverify
+      DB_USERNAME: pupverify
+      DB_PASSWORD: pupverify_secret
+      DB_TIMEOUT: "5"
+      DB_PERSISTENT: "false"
+      REDIS_CLIENT: predis
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_DB: "0"
+      REDIS_CACHE_DB: "1"
+      REDIS_SESSION_DB: "2"
+      CACHE_STORE: redis
+      SESSION_DRIVER: redis
+      SESSION_CONNECTION: session
+      QUEUE_CONNECTION: redis
+      FILESYSTEM_DISK: local
+      UPLOADS_DISK: local
+      TRUSTED_PROXIES: "*"
+      CORS_ALLOWED_ORIGINS: "http://localhost,http://127.0.0.1,http://localhost:5173,http://127.0.0.1:5173"
+    volumes:
+      - pupverify_uploads:/var/www/html/storage/app/private
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrator:
+        condition: service_completed_successfully
+    networks:
+      pupverify-net:
+        aliases:
+          - app-01
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8081/api/ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ── Apache + Laravel Instance 2 ────────────────────────────────────────────
+  app-02:
+    build:
+      context: .
+      dockerfile: infrastructure/Dockerfile
+    image: pupverify-backend:local
+    container_name: pupverify-app-02
+    environment:
+      APP_NAME: PUPVerify
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_KEY: "${APP_KEY:-base64:iP14v1vQ4iF2l7mL9bB3cK8yN5rT2wX6zA0eH4jM8qU=}"
+      APP_URL: http://localhost
+      APP_VERSION: "${APP_VERSION:-1.0.0}"
+      APP_INSTANCE_ID: pupverify-app-02
+      PORT: "8082"
+      LOG_CHANNEL: stderr
+      LOG_LEVEL: info
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_DATABASE: pupverify
+      DB_USERNAME: pupverify
+      DB_PASSWORD: pupverify_secret
+      DB_TIMEOUT: "5"
+      DB_PERSISTENT: "false"
+      REDIS_CLIENT: predis
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_DB: "0"
+      REDIS_CACHE_DB: "1"
+      REDIS_SESSION_DB: "2"
+      CACHE_STORE: redis
+      SESSION_DRIVER: redis
+      SESSION_CONNECTION: session
+      QUEUE_CONNECTION: redis
+      FILESYSTEM_DISK: local
+      UPLOADS_DISK: local
+      TRUSTED_PROXIES: "*"
+      CORS_ALLOWED_ORIGINS: "http://localhost,http://127.0.0.1,http://localhost:5173,http://127.0.0.1:5173"
+    volumes:
+      - pupverify_uploads:/var/www/html/storage/app/private
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrator:
+        condition: service_completed_successfully
+    networks:
+      pupverify-net:
+        aliases:
+          - app-02
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8082/api/ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ── Nginx Load Balancer + Vue 3 SPA ────────────────────────────────────────
   nginx:
     build:
       context: ./infrastructure/nginx
       dockerfile: Dockerfile
     container_name: pupverify-nginx
     ports:
-      # Expose port 80 on the host so you can test with curl / browser.
       - "80:80"
     volumes:
-      # Mount the compiled Vue 3 dist/ folder so Nginx can serve it.
-      # Run `cd frontend && npm run build` before starting the stack.
       - ./frontend/dist:/usr/share/nginx/html:ro
     depends_on:
       app-01:
@@ -63,44 +262,11 @@ services:
       retries: 3
       start_period: 5s
 
-  # ── Test backend server 1 ──────────────────────────────────────────────────
-  # Simulates Apache application instance 1.
-  # Responds with JSON that identifies itself so traffic distribution is visible.
-  app-01:
-    image: nginx:1.27-alpine
-    container_name: pupverify-app-01
-    volumes:
-      - ./infrastructure/nginx/test-servers/app-01.conf:/etc/nginx/conf.d/default.conf:ro
-    networks:
-      pupverify-net:
-        aliases:
-          - app-01
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8081/api/ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 3
-      start_period: 5s
-
-  # ── Test backend server 2 ──────────────────────────────────────────────────
-  app-02:
-    image: nginx:1.27-alpine
-    container_name: pupverify-app-02
-    volumes:
-      - ./infrastructure/nginx/test-servers/app-02.conf:/etc/nginx/conf.d/default.conf:ro
-    networks:
-      pupverify-net:
-        aliases:
-          - app-02
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8082/api/ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 3
-      start_period: 5s
-
 networks:
   pupverify-net:
     driver: bridge
+
+volumes:
+  pupverify_mysql_data:
+  pupverify_redis_data:
+  pupverify_uploads:

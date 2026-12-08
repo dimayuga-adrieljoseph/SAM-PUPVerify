@@ -26,6 +26,7 @@ backend/storage/logs/*.log
 backend/bootstrap/cache/*.php
 backend/.phpunit.result.cache
 backend/.phpunit.cache/
+backend/.kiro/
 
 # ─── Frontend (Vue / Vite) ───────────────────────────────────────────────────
 frontend/node_modules/

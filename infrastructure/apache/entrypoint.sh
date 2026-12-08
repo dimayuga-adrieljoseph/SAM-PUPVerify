@@ -6,6 +6,10 @@ PORT="${PORT:-80}"
 sed -ri "s/^Listen [0-9]+/Listen ${PORT}/" /etc/apache2/ports.conf
 sed -ri "s/<VirtualHost \*:[0-9]+>/<VirtualHost *:${PORT}>/" /etc/apache2/sites-available/000-default.conf
 
+# Ensure mounted shared storage directories are writable by Apache (www-data)
+mkdir -p storage/app/private storage/app/public storage/logs storage/framework/cache storage/framework/sessions storage/framework/views
+chown -R www-data:www-data storage bootstrap/cache
+
 # Cache Laravel config, routes, and views for performance
 php artisan config:cache
 php artisan route:cache

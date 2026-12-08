@@ -1,61 +1,49 @@
 /**
  * Applicant Service (Admin)
- *
- * Mock implementation. Replace with real API calls when backend is ready.
- * Expected endpoints: GET/POST/PUT/DELETE /api/admin/applicants
+ * Connected to GET/POST/PUT/DELETE /api/admin/applicants
  */
-import { delay } from '@/utils/helpers';
-import { mockApplicants } from './mock/mockData';
-
-// Local working copy so mutations don't break the shared mock
-let applicants = [...mockApplicants];
+import api from './api';
 
 export const applicantService = {
   async getAll({ search = '', page = 1, perPage = 10 } = {}) {
-    await delay(500);
-    let filtered = [...applicants];
-    if (search) {
-      const q = search.toLowerCase();
-      filtered = filtered.filter(
-        (a) =>
-          a.examination_number.toLowerCase().includes(q) ||
-          a.surname.toLowerCase().includes(q) ||
-          a.first_name.toLowerCase().includes(q),
-      );
-    }
-    const total = filtered.length;
-    const data = filtered.slice((page - 1) * perPage, page * perPage);
-    return { data, total, page, perPage, last_page: Math.ceil(total / perPage) };
+    const params = { page, per_page: perPage };
+    if (search) params.search = search;
+
+    const { data } = await api.get('/admin/applicants', { params });
+    return {
+      data: data.data,
+      total: data.total,
+      page: data.page,
+      perPage: data.per_page,
+      per_page: data.per_page,
+      last_page: data.last_page,
+    };
   },
 
   async getById(id) {
-    await delay(300);
-    const applicant = applicants.find((a) => a.id === id);
-    if (!applicant) throw new Error('Applicant not found.');
-    return applicant;
+    const { data } = await api.get(`/admin/applicants/${id}`);
+    return data;
   },
 
-  async create(data) {
-    await delay(600);
-    const newApplicant = { id: Date.now(), ...data, created_at: new Date().toISOString() };
-    applicants.push(newApplicant);
-    return newApplicant;
+  async create(payload) {
+    const cleaned = Object.fromEntries(
+      Object.entries(payload).map(([k, v]) => [k, v === '' ? null : v]),
+    );
+    const { data } = await api.post('/admin/applicants', cleaned);
+    return data;
   },
 
-  async update(id, data) {
-    await delay(600);
-    const index = applicants.findIndex((a) => a.id === id);
-    if (index === -1) throw new Error('Applicant not found.');
-    applicants[index] = { ...applicants[index], ...data };
-    return applicants[index];
+  async update(id, payload) {
+    const cleaned = Object.fromEntries(
+      Object.entries(payload).map(([k, v]) => [k, v === '' ? null : v]),
+    );
+    const { data } = await api.put(`/admin/applicants/${id}`, cleaned);
+    return data;
   },
 
   async delete(id) {
-    await delay(500);
-    const index = applicants.findIndex((a) => a.id === id);
-    if (index === -1) throw new Error('Applicant not found.');
-    applicants.splice(index, 1);
-    return { success: true };
+    const { data } = await api.delete(`/admin/applicants/${id}`);
+    return data;
   },
 };
 

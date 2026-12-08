@@ -1,56 +1,38 @@
 /**
  * User Management Service (Admin)
- *
- * Mock implementation.
- * Expected endpoints: GET/POST/PUT/DELETE /api/admin/users
+ * Connected to GET/POST/PUT/PATCH/DELETE /api/admin/users
  */
-import { delay } from '@/utils/helpers';
-import { mockUsers } from './mock/mockData';
-
-let users = [...mockUsers];
+import api from './api';
 
 export const userService = {
   async getAll() {
-    await delay(500);
-    return [...users];
+    const { data } = await api.get('/admin/users');
+    return data;
   },
 
   async getById(id) {
-    await delay(300);
-    const user = users.find((u) => u.id === id);
-    if (!user) throw new Error('User not found.');
-    return user;
+    const { data } = await api.get(`/admin/users/${id}`);
+    return data;
   },
 
-  async create(data) {
-    await delay(700);
-    const newUser = { id: Date.now(), is_active: true, last_login_at: null, created_at: new Date().toISOString(), ...data };
-    users.push(newUser);
-    return newUser;
+  async create(payload) {
+    const { data } = await api.post('/admin/users', payload);
+    return data;
   },
 
-  async update(id, data) {
-    await delay(600);
-    const index = users.findIndex((u) => u.id === id);
-    if (index === -1) throw new Error('User not found.');
-    users[index] = { ...users[index], ...data };
-    return users[index];
+  async update(id, payload) {
+    const { data } = await api.put(`/admin/users/${id}`, payload);
+    return data;
   },
 
   async toggleActive(id) {
-    await delay(400);
-    const index = users.findIndex((u) => u.id === id);
-    if (index === -1) throw new Error('User not found.');
-    users[index].is_active = !users[index].is_active;
-    return users[index];
+    const { data } = await api.patch(`/admin/users/${id}/toggle-active`);
+    return data;
   },
 
   async delete(id) {
-    await delay(500);
-    const index = users.findIndex((u) => u.id === id);
-    if (index === -1) throw new Error('User not found.');
-    users.splice(index, 1);
-    return { success: true };
+    const { data } = await api.delete(`/admin/users/${id}`);
+    return data;
   },
 };
 
