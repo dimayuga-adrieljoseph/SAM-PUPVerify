@@ -36,9 +36,11 @@ RUN cp /etc/nginx/conf.d/upstream.conf /tmp/upstream.conf.orig \
     && nginx -t \
     && cp /tmp/upstream.conf.orig /etc/nginx/conf.d/upstream.conf
 
-# Nginx listens on port 80 internally.
-# Railway terminates HTTPS at its edge and forwards plain HTTP here.
+# Entrypoint rewrites the listen port to Railway's dynamic $PORT at startup.
+COPY entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh
+
+# Nginx listens on port 80 locally; Railway overrides via $PORT at runtime.
 EXPOSE 80
 
-# The official nginx:alpine image already runs: nginx -g "daemon off;"
-# No CMD override needed.
+CMD ["/usr/local/bin/entrypoint.sh"]
