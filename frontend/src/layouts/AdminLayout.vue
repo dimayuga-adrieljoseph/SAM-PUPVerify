@@ -123,15 +123,6 @@
         </div>
       </header>
 
-      <!-- Mock data notice -->
-      <div class="mock-banner" role="status">
-        <svg class="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-            d="M13 16h-1v-4h-1m1-4h.01M12 20a8 8 0 100-16 8 8 0 000 16z"/>
-        </svg>
-        <span>Running on mock data — backend integration pending.</span>
-      </div>
-
       <!-- Page content -->
       <main class="admin-page" role="main">
         <Transition name="page" mode="out-in">
