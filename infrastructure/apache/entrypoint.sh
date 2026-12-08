@@ -13,10 +13,13 @@ rm -f /etc/apache2/mods-enabled/mpm_event.* /etc/apache2/mods-enabled/mpm_worker
 mkdir -p storage/app/private storage/app/public storage/logs storage/framework/cache storage/framework/sessions storage/framework/views
 chown -R www-data:www-data storage bootstrap/cache
 
-# Cache Laravel config, routes, events, and views for performance
-php artisan config:cache
-php artisan route:cache
-php artisan event:cache
-php artisan view:cache
+# Cache Laravel config, routes, events, and views for performance.
+# Run each command independently so a single failure does not abort the
+# entrypoint and prevent Apache from starting (which would cause the Railway
+# healthcheck at /api/ping to fail with "service unavailable").
+php artisan config:cache  || echo "[entrypoint] WARNING: config:cache failed – continuing without cache"
+php artisan route:cache   || echo "[entrypoint] WARNING: route:cache failed – continuing without cache"
+php artisan event:cache   || echo "[entrypoint] WARNING: event:cache failed – continuing without cache"
+php artisan view:cache    || echo "[entrypoint] WARNING: view:cache failed – continuing without cache"
 
 exec apache2-foreground
