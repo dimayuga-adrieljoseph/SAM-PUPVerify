@@ -16,7 +16,9 @@ RUN npm run build
 # ── Stage 2: Nginx static file server ────────────────────────────────────────
 FROM nginx:1.27-alpine
 RUN rm /etc/nginx/conf.d/default.conf
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# nginx.conf uses ${PORT}; envsubst rewrites it at container start
+COPY nginx.conf /etc/nginx/conf.d/default.conf.template
 COPY --from=builder /app/dist /usr/share/nginx/html
-EXPOSE 80
-CMD ["nginx", "-g", "daemon off;"]
+EXPOSE 8080
+# Railway sets $PORT; substitute it into the nginx config then start nginx
+CMD ["/bin/sh", "-c", "envsubst '$PORT' < /etc/nginx/conf.d/default.conf.template > /etc/nginx/conf.d/default.conf && nginx -g 'daemon off;'"]
