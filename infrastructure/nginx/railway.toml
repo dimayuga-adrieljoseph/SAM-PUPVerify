@@ -1,0 +1,21 @@
+# ─── PUPVerify – Railway Service Config: Nginx Load Balancer ────────────────
+# This file is read by Railway when the Nginx service's root directory is set
+# to "infrastructure/nginx" in the Railway dashboard.
+#
+# If you deploy the Nginx service from the repository root instead, point
+# Railway to this file by setting:
+#   Build → Dockerfile Path = infrastructure/nginx/Dockerfile
+#   Deploy → Health Check Path = /nginx-health
+# ─────────────────────────────────────────────────────────────────────────────
+
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+# /nginx-health confirms Nginx is running.  It does NOT check backend health.
+# Use /api/health (proxied to Laravel) for end-to-end readiness checks.
+healthcheckPath = "/nginx-health"
+healthcheckTimeout = 30
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 5
