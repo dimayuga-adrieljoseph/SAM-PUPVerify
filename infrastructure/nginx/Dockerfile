@@ -31,8 +31,7 @@ RUN cp /etc/nginx/conf.d/upstream.conf /tmp/upstream.conf.orig \
     && sed -i \
         -e 's/server app-01:[0-9]*/server 127.0.0.1:8081/g' \
         -e 's/server app-02:[0-9]*/server 127.0.0.1:8082/g' \
-        -e 's/server app-01\.railway\.internal:[0-9]*/server 127.0.0.1:8081/g' \
-        -e 's/server app-02\.railway\.internal:[0-9]*/server 127.0.0.1:8082/g' \
+        -e 's/server [a-z0-9-]*\.railway\.internal:[0-9]*/server 127.0.0.1:8080/g' \
         /etc/nginx/conf.d/upstream.conf \
     && nginx -t \
     && cp /tmp/upstream.conf.orig /etc/nginx/conf.d/upstream.conf
