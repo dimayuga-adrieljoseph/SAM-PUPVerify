@@ -1,0 +1,386 @@
+PS C:\Users\Rollan\Downloads\SAM-PUPVerify\SAM-PUPVerify> cd c:\Users\Rollan\Downloads\SAM-PUPVerify\SAM-PUPVerify
+PS C:\Users\Rollan\Downloads\SAM-PUPVerify\SAM-PUPVerify> ..\k6-v2.4.0-windows-amd64\k6.exe run testing\k6\baseline-test.js
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: testing\k6\baseline-test.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 5 max VUs, 1m20s max duration (incl. graceful stop):
+              * default: Up to 5 looping VUs for 50s over 3 stages (gracefulRampDown: 30s, gracefulStop: 30s)
+
+INFO[0050] 
+════════════════════════════════════════════════════════════════════════════════  source=console
+INFO[0050]   PUPVerify – BASELINE PERFORMANCE TEST SUMMARY  source=console
+INFO[0050] ════════════════════════════════════════════════════════════════════════════════  source=console
+INFO[0050]   Test Environment: http://localhost          source=console
+INFO[0050]   Virtual Users: 5                            source=console
+INFO[0050]   Test Duration: 30s                          source=console
+INFO[0050] ────────────────────────────────────────────────────────────────────────────────  source=console
+INFO[0050]   PERFORMANCE METRICS:                        source=console
+INFO[0050]     Total Requests: 1137                      source=console
+INFO[0050]     HTTP Error Rate: 0.00%                    source=console
+INFO[0050]     Average Response Time: 13.98 ms           source=console
+INFO[0050]     Median (p50): undefined ms                source=console
+INFO[0050]     90th Percentile (p90): 26.07 ms           source=console
+INFO[0050]     95th Percentile (p95): 30.90 ms           source=console
+INFO[0050]     Maximum Response Time: 142.64 ms          source=console
+INFO[0050] ────────────────────────────────────────────────────────────────────────────────  source=console
+INFO[0050]   LOAD DISTRIBUTION:                          source=console
+INFO[0050]     Requests to app-01: 192 (50.66%)          source=console
+INFO[0050]     Requests to app-02: 187 (49.34%)          source=console
+INFO[0050]     Total Distributed: 379                    source=console
+INFO[0050] ────────────────────────────────────────────────────────────────────────────────  source=console
+INFO[0050]   TEST RESULT: ✓ PASSED                       source=console
+INFO[0050] ════════════════════════════════════════════════════════════════════════════════  source=console
+{
+  "options": {
+    "summaryTrendStats": [
+      "avg",
+      "min",
+      "med",
+      "max",
+      "p(90)",
+      "p(95)",
+      "p(99)"
+    ],
+    "summaryTimeUnit": "",
+    "noColor": false
+  },
+  "state": {
+    "isStdErrTTY": true,
+    "testRunDurationMs": 50311.818,
+    "isStdOutTTY": true
+  },
+  "metrics": {
+    "vus": {
+      "type": "gauge",
+      "contains": "default",
+      "values": {
+        "value": 1,
+        "min": 1,
+        "max": 5
+      }
+    },
+    "vus_max": {
+      "values": {
+        "max": 5,
+        "value": 5,
+        "min": 5
+      },
+      "type": "gauge",
+      "contains": "default"
+    },
+    "error_rate": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "passes": 0,
+        "fails": 0,
+        "rate": 0
+      },
+      "thresholds": {
+        "rate<0.01": {
+          "ok": true
+        }
+      }
+    },
+    "http_req_connecting": {
+      "contains": "time",
+      "values": {
+        "p(90)": 0,
+        "p(95)": 0,
+        "p(99)": 0,
+        "avg": 0.006474230430958663,
+        "min": 0,
+        "med": 0,
+        "max": 2.4464
+      },
+      "type": "trend"
+    },
+    "served_by_app_01": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 192,
+        "rate": 3.816200797991438
+      }
+    },
+    "served_by_app_02": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 187,
+        "rate": 3.7168205688770777
+      }
+    },
+    "http_req_waiting": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "min": 0.5072,
+        "med": 11.4229,
+        "max": 106.3646,
+        "p(90)": 23.311539999999997,
+        "p(95)": 28.024120000000018,
+        "p(99)": 54.33471600000015,
+        "avg": 12.509931222515386
+      }
+    },
+    "nginx_latency_ms": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "avg": 4.706153825857521,
+        "min": 0.5373,
+        "med": 2.5146,
+        "max": 93.0063,
+        "p(90)": 10.092099999999999,
+        "p(95)": 17.62843999999996,
+        "p(99)": 36.839325999999694
+      }
+    },
+    "data_received": {
+      "type": "counter",
+      "contains": "data",
+      "values": {
+        "count": 960765,
+        "rate": 19096.209165011685
+      }
+    },
+    "api_latency_ms": {
+      "values": {
+        "p(99)": 48.91325399999986,
+        "avg": 15.354481002638531,
+        "min": 5.0867,
+        "med": 13.3408,
+        "max": 88.4445,
+        "p(90)": 23.377639999999996,
+        "p(95)": 28.814659999999993
+      },
+      "thresholds": {
+        "p(95)<500": {
+          "ok": true
+        }
+      },
+      "type": "trend",
+      "contains": "time"
+    },
+    "http_req_duration{expected_response:true}": {
+      "values": {
+        "p(99)": 54.86662000000024,
+        "avg": 13.978248900615652,
+        "min": 0.5373,
+        "med": 12.7855,
+        "max": 142.6376,
+        "p(90)": 26.068959999999997,
+        "p(95)": 30.89698000000001
+      },
+      "type": "trend",
+      "contains": "time"
+    },
+    "http_req_tls_handshaking": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "min": 0,
+        "med": 0,
+        "max": 0,
+        "p(90)": 0,
+        "p(95)": 0,
+        "p(99)": 0,
+        "avg": 0
+      }
+    },
+    "http_reqs": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1137,
+        "rate": 22.599064100605545
+      }
+    },
+    "http_req_duration": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "med": 12.7855,
+        "max": 142.6376,
+        "p(90)": 26.068959999999997,
+        "p(95)": 30.89698000000001,
+        "p(99)": 54.86662000000024,
+        "avg": 13.978248900615652,
+        "min": 0.5373
+      },
+      "thresholds": {
+        "p(95)<500": {
+          "ok": true
+        }
+      }
+    },
+    "http_req_failed": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "rate": 0,
+        "passes": 0,
+        "fails": 1137
+      },
+      "thresholds": {
+        "rate<0.01": {
+          "ok": true
+        }
+      }
+    },
+    "data_sent": {
+      "type": "counter",
+      "contains": "data",
+      "values": {
+        "count": 81485,
+        "rate": 1619.5995938767308
+      }
+    },
+    "http_req_blocked": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "avg": 0.12421011433597186,
+        "min": 0,
+        "med": 0,
+        "max": 73.3109,
+        "p(90)": 0,
+        "p(95)": 0,
+        "p(99)": 0.573928
+      }
+    },
+    "http_req_receiving": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(90)": 2.99396,
+        "p(95)": 3.71098,
+        "p(99)": 7.3534960000001,
+        "avg": 1.4309886543535617,
+        "min": 0,
+        "med": 0.9984,
+        "max": 48.9254
+      }
+    },
+    "iteration_duration": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "avg": 544.092384432718,
+        "min": 514.1696,
+        "med": 540.747,
+        "max": 767.4708,
+        "p(90)": 561.0899999999999,
+        "p(95)": 574.48924,
+        "p(99)": 642.0033919999998
+      }
+    },
+    "http_req_sending": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(99)": 0.7256400000000012,
+        "avg": 0.03732902374670186,
+        "min": 0,
+        "med": 0,
+        "max": 5.639,
+        "p(90)": 0,
+        "p(95)": 0.3596200000000014
+      }
+    },
+    "checks": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "rate": 1,
+        "passes": 3032,
+        "fails": 0
+      }
+    },
+    "iterations": {
+      "values": {
+        "count": 379,
+        "rate": 7.533021366868516
+      },
+      "type": "counter",
+      "contains": "default"
+    }
+  },
+  "root_group": {
+    "id": "d41d8cd98f00b204e9800998ecf8427e",
+    "groups": [],
+    "checks": [
+      {
+        "name": "health: status 200",
+        "path": "::health: status 200",
+        "id": "73274babb93df6aaf60956333620494b",
+        "passes": 379,
+        "fails": 0
+      },
+      {
+        "name": "health: has status key",
+        "path": "::health: has status key",
+        "id": "3dac86c301efc7f08bef091f772caf9f",
+        "passes": 379,
+        "fails": 0
+      },
+      {
+        "name": "health: status is ok",
+        "path": "::health: status is ok",
+        "id": "95929e1fbf48131abd90f8016e3b799a",
+        "passes": 379,
+        "fails": 0
+      },
+      {
+        "passes": 379,
+        "fails": 0,
+        "name": "ping: status 200",
+        "path": "::ping: status 200",
+        "id": "83b5fa761ef7b30f0d3a141234d837d5"
+      },
+      {
+        "passes": 379,
+        "fails": 0,
+        "name": "ping: has server key",
+        "path": "::ping: has server key",
+        "id": "592aaa6130340cda4932cfb97d667813"
+      },
+      {
+        "fails": 0,
+        "name": "ping: has X-Served-By",
+        "path": "::ping: has X-Served-By",
+        "id": "579ef4878c276b076b926cb20334db9a",
+        "passes": 379
+      },
+      {
+        "id": "07b598ba4d94da1251799f2edb7e2ac6",
+        "passes": 379,
+        "fails": 0,
+        "name": "frontend: status 200",
+        "path": "::frontend: status 200"
+      },
+      {
+        "name": "frontend: has html",
+        "path": "::frontend: has html",
+        "id": "8dc09e9e390957d88c3c9b1fee68cf12",
+        "passes": 379,
+        "fails": 0
+      }
+    ],
+    "name": "",
+    "path": ""
+  }
+ERRO[0050] failed to handle the end-of-test summary      error="Could not save some summary information:\n\t- error saving summary to 'testing/results/summaries/baseline-summary.txt' after 0 bytes: write testing/results/summaries/baseline-summary.txt: There is not enough space on the disk."
+
+running (0m50.3s), 0/5 VUs, 379 complete and 0 interrupted iterations
+default ✓ [======================================] 0/5 VUs  50s

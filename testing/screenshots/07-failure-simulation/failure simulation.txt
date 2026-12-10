@@ -1,0 +1,384 @@
+PS C:\Users\Rollan\Downloads\SAM-PUPVerify\SAM-PUPVerify> ..\k6-v2.4.0-windows-amd64\k6.exe run testing\k6\load-test.js
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: testing\k6\load-test.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 50 max VUs, 4m0s max duration (incl. graceful stop):
+              * default: Up to 50 looping VUs for 3m30s over 3 stages (gracefulRampDown: 30s, gracefulStop: 30s)
+
+INFO[0211] 
+════════════════════════════════════════════════════════════════════════════════  source=console
+INFO[0211]   PUPVerify – CONCURRENT LOAD TEST SUMMARY    source=console
+INFO[0211] ════════════════════════════════════════════════════════════════════════════════  source=console
+INFO[0211]   Test Environment: http://localhost          source=console
+INFO[0211]   Peak Virtual Users: 50                      source=console
+INFO[0211]   Total Test Duration: 3m 30s                 source=console
+INFO[0211] ────────────────────────────────────────────────────────────────────────────────  source=console
+INFO[0211]   PERFORMANCE METRICS:                        source=console
+INFO[0211]     Total Requests: 8114                      source=console
+INFO[0211]     Requests per Second: 38.39                source=console
+INFO[0211]     Successful Requests: 4117                 source=console
+INFO[0211]     Failed Requests: 3997                     source=console
+INFO[0211]     HTTP Error Rate: 50.00%                   source=console
+INFO[0211]     Average Response Time: 20.45 ms           source=console
+INFO[0211]     Median (p50): undefined ms                source=console
+INFO[0211]     90th Percentile (p90): 32.19 ms           source=console
+INFO[0211]     95th Percentile (p95): 38.13 ms           source=console
+INFO[0211]     99th Percentile (p99): 54.64 ms           source=console
+INFO[0211]     Maximum Response Time: 1537.64 ms         source=console
+INFO[0211] ────────────────────────────────────────────────────────────────────────────────  source=console
+INFO[0211]   LOAD DISTRIBUTION:                          source=console
+INFO[0211]     Requests to app-01: 2114 (51.35%)         source=console
+INFO[0211]     Requests to app-02: 2003 (48.65%)         source=console
+INFO[0211]     Total Distributed: 4117                   source=console
+INFO[0211] ────────────────────────────────────────────────────────────────────────────────  source=console
+INFO[0211]   TEST RESULT: ✗ FAILED                       source=console
+INFO[0211] ════════════════════════════════════════════════════════════════════════════════  source=console
+{
+  "root_group": {
+    "checks": [
+      {
+        "name": "ping: status 200",
+        "path": "::ping: status 200",
+        "id": "83b5fa761ef7b30f0d3a141234d837d5",
+        "passes": 4057,
+        "fails": 0
+      },
+      {
+        "id": "592aaa6130340cda4932cfb97d667813",
+        "passes": 4057,
+        "fails": 0,
+        "name": "ping: has server key",
+        "path": "::ping: has server key"
+      },
+      {
+        "id": "579ef4878c276b076b926cb20334db9a",
+        "passes": 4057,
+        "fails": 0,
+        "name": "ping: has X-Served-By",
+        "path": "::ping: has X-Served-By"
+      },
+      {
+        "name": "results: status 200 or 404",
+        "path": "::results: status 200 or 404",
+        "id": "caeaf29a7fc718965cba2699af28c6d6",
+        "passes": 60,
+        "fails": 3997
+      },
+      {
+        "fails": 0,
+        "name": "results: valid JSON",
+        "path": "::results: valid JSON",
+        "id": "8e4ccf703c9c0cb7dadd0851040b6842",
+        "passes": 4057
+      }
+    ],
+    "name": "",
+    "path": "",
+    "id": "d41d8cd98f00b204e9800998ecf8427e",
+    "groups": []
+  },
+  "options": {
+    "noColor": false,
+    "summaryTrendStats": [
+      "avg",
+      "min",
+      "med",
+      "max",
+      "p(90)",
+      "p(95)",
+      "p(99)"
+    ],
+    "summaryTimeUnit": ""
+  },
+  "state": {
+    "isStdOutTTY": true,
+    "isStdErrTTY": true,
+    "testRunDurationMs": 211359.9579
+  },
+  "metrics": {
+    "http_req_connecting": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "avg": 0.009213248705940352,
+        "min": 0,
+        "med": 0,
+        "max": 3.7892,
+        "p(90)": 0,
+        "p(95)": 0,
+        "p(99)": 0
+      }
+    },
+    "http_req_receiving": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(99)": 9.856281999999998,
+        "avg": 1.752080268671437,
+        "min": 0,
+        "med": 1.3447,
+        "max": 109.4074,
+        "p(90)": 3.23221,
+        "p(95)": 4.510199999999999
+      }
+    },
+    "vus_max": {
+      "type": "gauge",
+      "contains": "default",
+      "values": {
+        "value": 50,
+        "min": 50,
+        "max": 50
+      }
+    },
+    "failed_requests": {
+      "values": {
+        "count": 3997,
+        "rate": 18.91086674937306
+      },
+      "type": "counter",
+      "contains": "default"
+    },
+    "error_rate": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "passes": 3997,
+        "fails": 0,
+        "rate": 1
+      },
+      "thresholds": {
+        "rate<0.01": {
+          "ok": false
+        }
+      }
+    },
+    "successful_requests": {
+      "values": {
+        "count": 4117,
+        "rate": 19.47861856571651
+      },
+      "type": "counter",
+      "contains": "default"
+    },
+    "http_req_failed": {
+      "contains": "default",
+      "values": {
+        "fails": 4057,
+        "rate": 0.5,
+        "passes": 4057
+      },
+      "thresholds": {
+        "rate<0.01": {
+          "ok": false
+        }
+      },
+      "type": "rate"
+    },
+    "http_req_tls_handshaking": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(90)": 0,
+        "p(95)": 0,
+        "p(99)": 0,
+        "avg": 0,
+        "min": 0,
+        "med": 0,
+        "max": 0
+      }
+    },
+    "http_req_waiting": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "avg": 18.651409859502046,
+        "min": 5.3231,
+        "med": 16.26615,
+        "max": 1535.4977,
+        "p(90)": 29.759439999999998,
+        "p(95)": 34.988745,
+        "p(99)": 51.84102099999999
+      }
+    },
+    "data_received": {
+      "type": "counter",
+      "contains": "data",
+      "values": {
+        "count": 4066725,
+        "rate": 19240.754210994284
+      }
+    },
+    "http_req_sending": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(99)": 0.7686399999999998,
+        "avg": 0.045712139511954686,
+        "min": 0,
+        "med": 0,
+        "max": 3.9515,
+        "p(90)": 0,
+        "p(95)": 0.5511
+      }
+    },
+    "iterations": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 4057,
+        "rate": 19.194742657544783
+      }
+    },
+    "http_req_duration": {
+      "thresholds": {
+        "p(95)<1000": {
+          "ok": true
+        }
+      },
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "max": 1537.6414,
+        "p(90)": 32.18842,
+        "p(95)": 38.126825,
+        "p(99)": 54.64184299999999,
+        "avg": 20.449202267685447,
+        "min": 6.0094,
+        "med": 18.2848
+      }
+    },
+    "api_latency_ms": {
+      "values": {
+        "p(95)": 30.502559999999992,
+        "p(99)": 46.24584400000002,
+        "avg": 16.526998989401022,
+        "min": 6.0094,
+        "med": 14.502,
+        "max": 123.2923,
+        "p(90)": 25.89536
+      },
+      "thresholds": {
+        "p(95)<1000": {
+          "ok": true
+        }
+      },
+      "type": "trend",
+      "contains": "time"
+    },
+    "http_req_duration{expected_response:true}": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(90)": 25.89536,
+        "p(95)": 30.502559999999992,
+        "p(99)": 46.24584400000002,
+        "avg": 16.526998989401022,
+        "min": 6.0094,
+        "med": 14.502,
+        "max": 123.2923
+      }
+    },
+    "results_check_latency_ms": {
+      "contains": "time",
+      "values": {
+        "med": 50.679050000000004,
+        "max": 1537.6414,
+        "p(90)": 78.91773000000002,
+        "p(95)": 94.15279499999998,
+        "p(99)": 921.8158019999964,
+        "avg": 83.04868000000002,
+        "min": 24.1968
+      },
+      "type": "trend"
+    },
+    "http_req_blocked": {
+      "values": {
+        "p(95)": 0,
+        "p(99)": 0.7429139999999997,
+        "avg": 0.028450406704461403,
+        "min": 0,
+        "med": 0,
+        "max": 40.8791,
+        "p(90)": 0
+      },
+      "type": "trend",
+      "contains": "time"
+    },
+    "vus": {
+      "type": "gauge",
+      "contains": "default",
+      "values": {
+        "value": 1,
+        "min": 1,
+        "max": 50
+      }
+    },
+    "iteration_duration": {
+      "values": {
+        "p(90)": 2840.73144,
+        "p(95)": 2940.3306,
+        "p(99)": 3020.26116,
+        "avg": 2051.860161424701,
+        "min": 1025.2715,
+        "med": 2050.6156,
+        "max": 3606.5248
+      },
+      "type": "trend",
+      "contains": "time"
+    },
+    "checks": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "rate": 0.8029578506285433,
+        "passes": 16288,
+        "fails": 3997
+      }
+    },
+    "served_by_app_02": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 2003,
+        "rate": 9.47672406779941
+      }
+    },
+    "served_by_app_01": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 2114,
+        "rate": 10.0018944979171
+      }
+    },
+    "data_sent": {
+      "type": "counter",
+      "contains": "data",
+      "values": {
+        "count": 1225214,
+        "rate": 5796.812282578525
+      }
+    },
+    "http_reqs": {
+      "values": {
+        "count": 8114,
+        "rate": 38.389485315089566
+      },
+      "type": "counter",
+      "contains": "default"
+    }
+  }
+
+running (3m31.4s), 00/50 VUs, 4057 complete and 0 interrupted iterations
+default ✓ [======================================] 00/50 VUs  3m30s
+ERRO[0211] thresholds on metrics 'error_rate, http_req_failed' have been crossed 
